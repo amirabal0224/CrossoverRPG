@@ -1,0 +1,8 @@
+# Local planning and agent materials
+/plans/
+/Scope/
+
+# Local environment files
+.env
+.env.*
+!.env.example
