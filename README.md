@@ -30,11 +30,3 @@ The first playable milestone is the tutorial through the handoff into Chapter 1.
 | `assets/art/` | Pixel art, sprites, tiles, backgrounds, and interface art |
 | `assets/audio/sfx/` | Sound effects |
 | `assets/audio/music/` | Music |
-| `plans/` | Local planning notes and implementation plans, ignored by Git |
-| `Scope/` | Local agent notes, prompts, handoffs, and other agent materials, ignored by Git |
-
-## Development workflow
-
-Use GitHub to track development and Agent Skills to guide the work. The repository owner makes all commits manually. Keep detailed plans under `plans/` and update the status above as milestones progress.
-
-Use `.env` for local secret values and `.env.example` to document the variables a developer needs. For a fresh checkout, copy `.env.example` to `.env` when local configuration is needed. Any secret used by the game belongs in server-side configuration.
