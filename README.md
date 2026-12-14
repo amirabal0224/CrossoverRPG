@@ -15,7 +15,11 @@ The game concept and first milestone are confirmed. The repository is in initial
 
 ## Next up
 
-The first playable milestone is the tutorial through the handoff into Chapter 1.
+A battle demo comes first. Explore a small area on foot or at a sprint, build danger as you cross different terrain, and trigger a turn-based fight against a training dummy with Ichigo (TYBW) in your party.
+
+## Story tutorial milestone
+
+The story tutorial takes the player through the opening battles and into Chapter 1.
 
 1. Start near the end of the story with a fully built party of highest-rarity characters. Win introductory turn-based battles, move around the map, and learn how encounters work in dungeons and the open world.
 2. Face a major story villain who wipes the party in a scripted defeat. The goddess of the realm rescues the player and leads them into their first summon.
