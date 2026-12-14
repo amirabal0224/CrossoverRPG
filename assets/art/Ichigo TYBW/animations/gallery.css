@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #151e1f;
+  color: #f0e8d7;
+  --muted: #bdbbb0;
+  --accent: #ebbc84;
+  --line: #4a524e;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1150px, 100% - 32px); margin: 0 auto; padding: 28px 0 36px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font: 500 clamp(2rem, 6vw, 3.5rem) Georgia, serif; letter-spacing: -.035em; }
+h2 { font: 500 1.4rem Georgia, serif; }
+a { color: var(--accent); }
+.page-header, .options { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-header { margin-bottom: 23px; }
+.page-header p, .clip-heading p, #count { color: var(--muted); font-size: .85rem; }
+.page-header a { font-size: .85rem; }
+.gallery { display: grid; grid-template-columns: minmax(235px, 1fr) minmax(0, 2.55fr); align-items: start; gap: 16px; }
+.library, .preview { border: 1px solid var(--line); border-radius: 8px; background: #212b2c; }
+.library { padding: 15px; }
+.filters { display: grid; gap: 10px; margin: 13px 0 10px; }
+.filters label { display: grid; gap: 4px; font-size: .85rem; }
+input, select, button { font: inherit; accent-color: var(--accent); }
+input[type="search"], select, button { color: inherit; background: #182324; border: 1px solid #59625d; border-radius: 5px; padding: 7px 9px; min-width: 0; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.clips { max-height: min(58vh, 533px); overflow: auto; padding: 2px 5px 3px 2px; }
+.clip-group { margin-top: 12px; }
+.clip-group h3 { color: var(--accent); font-size: .82rem; margin: 3px 0 5px; }
+.clip-list { list-style: none; margin: 0; padding: 0; }
+.clip-list button { width: 100%; text-align: start; display: flex; align-items: baseline; justify-content: space-between; gap: 7px; background: transparent; border-color: transparent; padding: 5px 7px; overflow-wrap: anywhere; }
+.clip-list small { color: var(--muted); flex: none; }
+.clip-list button:hover, .clip-list button[aria-pressed="true"] { background: #38413a; border-color: #756a57; }
+.clip-heading { padding: 13px 15px; }
+.clip-heading p { margin-top: 4px; }
+.stage { position: relative; background: #162020; }
+canvas { width: 100%; height: auto; max-height: 56svh; object-fit: contain; display: block; image-rendering: pixelated; }
+#frame-status { position: absolute; bottom: 9px; left: 9px; background: #141b1be8; border-radius: 4px; padding: 3px 6px; font-size: .78rem; }
+#frame-status:empty { display: none; }
+.controls { padding: 14px 15px; }
+.transport, .options, .scrubber { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.transport label { margin-left: auto; }
+.transport button { min-width: 41px; }
+.transport #play { min-width: 75px; }
+.scrubber { margin: 12px 0; }
+.scrubber input { flex: 1; min-width: 55px; }
+.scrubber output { min-width: 3.6rem; text-align: end; font-variant-numeric: tabular-nums; }
+.options { justify-content: start; font-size: .85rem; }
+.options a { margin-left: auto; }
+
+@media (max-width: 680px) {
+  main { width: calc(100% - 18px); padding-top: 15px; }
+  .gallery { grid-template-columns: 1fr; gap: 10px; }
+  .clips { max-height: 25vh; }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .page-header { margin-bottom: 13px; }
+}

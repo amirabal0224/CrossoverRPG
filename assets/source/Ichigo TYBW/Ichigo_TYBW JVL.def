@@ -1,0 +1,40 @@
+[Info]
+name = "Ichigo_TYBW"
+displayname = "Ichigo_TYBW JVL"
+versiondate = 10/01/2026
+mugenversion = 1.1
+author = "Kimisei"; EDIT BY JHOY
+pal.defaults = 1,2,3,4,5,6
+
+[Files]
+sprite = Ichigo_TYBW.sff
+sound = Ichigo_TYBW.snd
+anim = Ichigo_TYBW.air
+cmd = Ichigo_TYBW.cmd
+cns = Ichigo_TYBW.cns
+stcommon = common1.dll
+st = Ichigo_TYBW.cns
+st1 = AI.dat
+st2 = Skills.cns
+st3 = Ultimate.cns
+st4 = Bankai.cns
+st5 = HOS Shikai.cns
+st6 = HOS Bankai.cns
+st7 = Misc.cns
+pal1 = 1.act
+pal2 = 1.act
+pal3 = 1.act
+pal4 = 1.act
+pal5 = 1.act
+pal6 = 1.act
+pal7 = 1.act
+pal8 = 1.act
+pal9 = 1.act
+pal10 = 1.act
+pal11 = 1.act
+pal12 = 1.act
+
+
+[Arcade]
+intro.storyboard=
+ending.storyboard=

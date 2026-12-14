@@ -1,16 +1,26 @@
-"""Export the supplied Ichigo battle frames from an SFF v2 archive."""
+"""Export the supplied Ichigo battle and Getsuga frames from an SFF v2 archive."""
 
 import argparse
+from contextlib import ExitStack
 from pathlib import Path
+import shutil
 import struct
+import tempfile
 import zlib
 
 
 FRAMES = [(1, i) for i in (0, 1, 2, 3, 4, 5, 6, 7, 8)] + [
-    (120, 0), (120, 1), (1, 34), (1, 23), (1, 24), (1, 25), (1, 26), (5, 5)
+    (120, 0), (120, 1), (1, 34), (1, 23), (1, 24), (1, 25), (1, 26), (5, 5),
+    (1, 134), (1, 138), (1, 142), (1, 146),
 ]
-CELL_WIDTH, CELL_HEIGHT, COLUMNS = 128, 80, 6
-ORIGIN_X, ORIGIN_Y = 58, 66
+# AIR 1092 (charge), 1048 (projectile), 7050 (impact), 215 (sword arc),
+# 7000 (guard), and 7010 (hit reaction).
+EFFECTS = ([(26, i, 4) for i in range(0, 26, 2)]
+           + [(28, i, 2) for i in range(32)]
+           + [(7005, i, 3) for i in range(4, 9)]
+           + [(2014, i, 3) for i in range(5)]
+           + [(7000, i, 2) for i in range(8)]
+           + [(7010, i, 3) for i in range(4)])
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SPRITE = struct.Struct("<hhHHhhHBBIIHH")
 PALETTE = struct.Struct("<hhHHII")
@@ -60,46 +70,54 @@ def png_chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def export(archive, output):
-    width = CELL_WIDTH * COLUMNS
-    height = CELL_HEIGHT * ((len(FRAMES) + COLUMNS - 1) // COLUMNS)
+def export_atlas(file, output, frames, cell_width, cell_height, columns, origin=None):
+    width = cell_width * columns
+    height = cell_height * ((len(frames) + columns - 1) // columns)
     stride = width * 4
     atlas = bytearray(stride * height)
-    with archive.open("rb") as file:
-        header = file.read(68)
-        if header[:12] != b"ElecbyteSpr\x00" or header[15] != 2:
-            raise ValueError("Expected an SFF v2 archive")
-        sprites_at, count, palettes_at, _, local_at, _, shared_at, _ = struct.unpack_from("<8I", header, 36)
-        table = read_at(file, sprites_at, count * SPRITE.size)
-        rows = list(SPRITE.iter_unpack(table))
-        sprites = {}
-        for row in rows:
-            sprites.setdefault(row[:2], row)
+    header = read_at(file, 0, 68)
+    if header[:12] != b"ElecbyteSpr\x00" or header[15] != 2:
+        raise ValueError("Expected an SFF v2 archive")
+    sprites_at, count, palettes_at, _, local_at, _, shared_at, _ = struct.unpack_from("<8I", header, 36)
+    table = read_at(file, sprites_at, count * SPRITE.size)
+    rows = list(SPRITE.iter_unpack(table))
+    sprites = {}
+    for row in rows:
+        sprites.setdefault(row[:2], row)
 
-        for slot, key in enumerate(FRAMES):
-            sprite = sprites[key]
-            axis_x, axis_y = sprite[4:6]
-            while sprite[10] == 0:
-                sprite = rows[sprite[6]]
-            _, _, w, h, _, _, _, encoding, _, start, size, palette_id, flags = sprite
-            if encoding != 10 or size < 4:
-                raise ValueError(f"Frame {key} must be embedded as an indexed PNG")
-            png = read_at(file, (shared_at if flags & 1 else local_at) + start + 4, size - 4)
-            palette_row = read_at(file, palettes_at + palette_id * PALETTE.size, PALETTE.size)
-            _, _, _, _, palette_start, palette_size = PALETTE.unpack(palette_row)
-            raw_colors = read_at(file, local_at + palette_start, palette_size)
-            colors = [raw_colors[i:i + 4] for i in range(0, len(raw_colors), 4)]
-            if len(colors) != 256:
-                raise ValueError(f"Frame {key} must have a 256-color palette")
-            colors[0] = b"\x00" * 4
-            cell_x, cell_y = ORIGIN_X - axis_x, ORIGIN_Y - axis_y
-            if cell_x < 0 or cell_y < 0 or cell_x + w > CELL_WIDTH or cell_y + h > CELL_HEIGHT:
-                raise ValueError(f"Frame {key} does not fit its atlas cell")
-            x = slot % COLUMNS * CELL_WIDTH + cell_x
-            y = slot // COLUMNS * CELL_HEIGHT + cell_y
-            for dy, indices in enumerate(decode_indices(png, w, h)):
-                offset = (y + dy) * stride + x * 4
-                atlas[offset:offset + w * 4] = b"".join(colors[index] for index in indices)
+    for slot, (group, index, downsample) in enumerate(frames):
+        key = (group, index)
+        sprite = sprites[key]
+        axis_x, axis_y = sprite[4:6]
+        while sprite[10] == 0:
+            sprite = rows[sprite[6]]
+        _, _, w, h, _, _, _, encoding, _, start, size, palette_id, flags = sprite
+        if encoding != 10 or size < 4:
+            raise ValueError(f"Frame {key} must be embedded as an indexed PNG")
+        png = read_at(file, (shared_at if flags & 1 else local_at) + start + 4, size - 4)
+        palette_row = read_at(file, palettes_at + palette_id * PALETTE.size, PALETTE.size)
+        _, _, _, _, palette_start, palette_size = PALETTE.unpack(palette_row)
+        raw_colors = read_at(file, local_at + palette_start, palette_size)
+        colors = [raw_colors[i:i + 4] for i in range(0, len(raw_colors), 4)]
+        if len(colors) != 256:
+            raise ValueError(f"Frame {key} must have a 256-color palette")
+        colors[0] = b"\x00" * 4
+        if origin is None and group != 7000:
+            colors = [bytes((max(0, min(255, 2 * ((r + g + b) // 3) + offset))
+                             for offset in (0, -15, -115))) + bytes((alpha,))
+                      for r, g, b, alpha in colors]
+        frame_width = (w + downsample - 1) // downsample
+        frame_height = (h + downsample - 1) // downsample
+        cell_x, cell_y = ((origin[0] - axis_x, origin[1] - axis_y) if origin else
+                          ((cell_width - frame_width) // 2, (cell_height - frame_height) // 2))
+        if cell_x < 0 or cell_y < 0 or cell_x + frame_width > cell_width or cell_y + frame_height > cell_height:
+            raise ValueError(f"Frame {key} does not fit its atlas cell")
+        x = slot % columns * cell_width + cell_x
+        y = slot // columns * cell_height + cell_y
+        for dy, indices in enumerate(decode_indices(png, w, h)):
+            if dy % downsample == 0:
+                offset = (y + dy // downsample) * stride + x * 4
+                atlas[offset:offset + frame_width * 4] = b"".join(colors[i] for i in indices[::downsample])
 
     scanlines = b"".join(b"\x00" + atlas[y:y + stride] for y in range(0, len(atlas), stride))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +127,18 @@ def export(archive, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("assets/art/ichigo-battle.png"))
+    parser.add_argument("archive", type=Path, nargs="?",
+                        default=Path("assets/art/Ichigo TYBW/source/Ichigo_TYBW.sff"))
+    parser.add_argument("--output", type=Path, default=Path("assets/art/Ichigo TYBW/ichigo-battle.png"))
     args = parser.parse_args()
-    export(args.archive, args.output)
+    with ExitStack() as resources:
+        if args.archive.is_file():
+            archive = resources.enter_context(args.archive.open("rb"))
+        else:
+            archive = resources.enter_context(tempfile.TemporaryFile())
+            for number in ("001", "002"):
+                part = args.archive.with_name(f"{args.archive.name}.{number}")
+                with part.open("rb") as source:
+                    shutil.copyfileobj(source, archive)
+        export_atlas(archive, args.output, [(g, i, 1) for g, i in FRAMES], 128, 80, 6, (58, 66))
+        export_atlas(archive, args.output.with_name("ichigo-battle-effects.png"), EFFECTS, 192, 176, 8)
