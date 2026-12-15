@@ -61,13 +61,22 @@ def section(name, action):
     return "Specials and other moves"
 
 
-def read_actions():
+def ichigo_action(action, comment, current_form, _line):
+    current_form = FORM_STARTS.get(action, current_form)
+    form = TRANSFORM_FORMS.get(action, TRANSFORM_PARTS.get(action, current_form))
+    title = TRANSFORM_NAMES.get(action, MOVE_NAMES.get(action, comment or f"Action {action}"))
+    if action in TRANSFORM_PARTS:
+        title = f"{FORMS[form]} transformation · {title}"
+    return current_form, form, title
+
+
+def read_actions(path=SOURCE / "Ichigo_TYBW.air", classify=ichigo_action):
     current_form = "base"
     clips = []
     counts = Counter()
     comment = ""
     interpolation = []
-    source_text = (SOURCE / "Ichigo_TYBW.air").read_text(encoding="utf-8-sig", errors="surrogateescape")
+    source_text = path.read_text(encoding="utf-8-sig", errors="surrogateescape")
     source_text = re.sub(r"[\udc80-\udcff]", lambda match: bytes([ord(match[0]) - 0xdc00]).decode("cp1252", errors="replace"),
                          source_text)
     for line_number, line in enumerate(source_text.splitlines(), 1):
@@ -76,11 +85,7 @@ def read_actions():
         if match := re.fullmatch(r"\[Begin Action\s+(-?\d+)\]", source, re.I):
             action = int(match[1])
             counts[action] += 1
-            current_form = FORM_STARTS.get(action, current_form)
-            form = TRANSFORM_FORMS.get(action, TRANSFORM_PARTS.get(action, current_form))
-            title = TRANSFORM_NAMES.get(action, MOVE_NAMES.get(action, comment or f"Action {action}"))
-            if action in TRANSFORM_PARTS:
-                title = f"{FORMS[form]} transformation · {title}"
+            current_form, form, title = classify(action, comment, current_form, line_number)
             clips.append({"id": action, "variant": counts[action], "name": title, "line": line_number,
                           "form": form, "category": section(title, action), "loop": None, "frames": []})
             interpolation = []
@@ -155,8 +160,23 @@ def indexed_png(data, palette, width, height, encoding):
     colors = bytes(value for r, g, b, _ in palette for value in (r, g, b))
     transparency = bytes([0] + [255] * (len(palette) - 1))
     table = png_chunk(b"PLTE", colors) + png_chunk(b"tRNS", transparency)
-    if encoding == 4:
-        pixels = decode_lz5(data, width * height)
+    if encoding in (0, 1, 2, 4):
+        size = width * height
+        if encoding == 4:
+            pixels = decode_lz5(data, size)
+        elif encoding == 2:
+            source = iter(data)
+            pixels = bytearray()
+            while len(pixels) < size:
+                packet = next(source)
+                if packet & 0xC0 == 0x40:
+                    pixels.extend(bytes([next(source)]) * (packet & 0x3F))
+                else:
+                    pixels.append(packet)
+        else:
+            pixels = data[:size]
+        if len(pixels) != size or max(pixels, default=0) >= len(palette):
+            raise ValueError("Invalid indexed sprite data")
         scanlines = b"".join(b"\x00" + pixels[i:i + width] for i in range(0, len(pixels), width))
         return (PNG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0))
                 + table + png_chunk(b"IDAT", zlib.compress(scanlines, 6)) + png_chunk(b"IEND", b""))
@@ -188,7 +208,7 @@ def follow_link(rows, index, link_column, length_column):
     return rows[index]
 
 
-def export_sprites(file, keys):
+def export_sprites(file, keys, gallery=GALLERY):
     header = read_at(file, 0, 68)
     if header[:12] != b"ElecbyteSpr\x00" or header[15] != 2:
         raise ValueError("Expected the supplied SFF v2 archive")
@@ -223,7 +243,7 @@ def export_sprites(file, keys):
         path = stored.get(digest)
         if path is None:
             path = f"frames/{group}/{item}.png"
-            target = GALLERY / path
+            target = gallery / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(png)
             stored[digest] = path

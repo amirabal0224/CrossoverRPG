@@ -1,0 +1,36 @@
+; ADD004 BASIC PIEs ReBuilded DEF (29/01/2020)
+;==============================================
+; This file is Made by PIE.
+; there is a backup of this file in the same folder, named "<samename>.a4bk".
+; to Restore, use assist tool, or delete this file, then remove ".a4bk" from the neme of backup.
+;==============================================
+
+;***************************************************************************;
+;******************* Created in Fighter Factory Ultimate *******************;
+;*******************      http://www.virtualltek.com     *******************;
+;***************************************************************************;
+[Info]
+name ="Asta MG9"
+displayname ="Asta MG9"
+versiondate =10/03/2020 ;Bug Fix Update(Demon Form 100%)
+mugenversion =1.0
+author ="MateoG9"
+pal.defaults =1
+[Files]
+sprite =Asta.sff
+anim =Asta.air
+sound =Asta.snd
+cmd =Asta.cmd
+cns =Asta.cns
+st  = Asta.cns
+st2=Black Form.cns
+st3=Black Divider.cns
+st4=Union Mode.cns
+st5=Book.cns
+st6=IA.cns
+st7=Especiales.cns
+stcommon=common1.cns
+pal1=1.act
+[Arcade]
+intro.storyboard = 
+ending.storyboard = 
