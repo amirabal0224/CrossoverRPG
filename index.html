@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#192a2d">
+  <title>CrossoverRPG · Battle Demo</title>
+  <link rel="stylesheet" href="styles/battle.css">
+  <script src="assets/art/Ichigo%20TYBW/ichigo-ultimate-art.js" defer></script>
+  <script src="assets/art/Asta/asta-battle-art.js" defer></script>
+  <script src="scripts/ultimate.js" defer></script>
+  <script src="scripts/battle-audio.js" defer></script>
+  <script src="scripts/arena.js" defer></script>
+  <script src="scripts/battle.js" defer></script>
+</head>
+<body>
+  <main class="battle" aria-label="Training Grounds battle">
+    <canvas id="arena" width="1920" height="960" aria-hidden="true"></canvas>
+    <header class="battle-header">
+      <h1>Training Grounds</h1>
+      <div class="turn-display">
+        <p class="turn" id="turn" tabindex="-1" aria-live="polite">Ichigo’s turn</p>
+        <ol class="turn-order" aria-label="Turn order">
+          <li data-fighter="ichigo" aria-current="step">Ichigo</li>
+          <li data-fighter="asta">Asta</li>
+          <li data-fighter="dummy">Dummy</li>
+        </ol>
+      </div>
+      <div class="battle-controls">
+        <button id="test-ko" type="button" aria-label="Knock out party for testing">KO party</button>
+        <button id="mute" type="button" aria-label="Mute battle sound" aria-pressed="false">Mute</button>
+        <button id="restart" type="button">Restart battle</button>
+      </div>
+    </header>
+
+    <div class="fighters">
+      <div class="party">
+        <section class="fighter" id="ichigo-card" aria-labelledby="ichigo-name">
+          <h2 id="ichigo-name">Ichigo <small>TYBW</small></h2>
+          <div class="stat"><label for="ichigo-hp">HP</label><meter id="ichigo-hp" value="96" min="0" max="96"></meter><span id="ichigo-health">96 / 96</span></div>
+          <div class="stat energy"><label for="energy">Energy</label><meter id="energy" value="0" min="0" max="3"></meter><span id="energy-value">0 / 3</span></div>
+        </section>
+        <section class="fighter" id="asta-card" aria-labelledby="asta-name">
+          <h2 id="asta-name">Asta <small>Base</small></h2>
+          <div class="stat"><label for="asta-hp">HP</label><meter id="asta-hp" value="108" min="0" max="108"></meter><span id="asta-health">108 / 108</span></div>
+          <div class="stat energy"><label for="asta-energy">Energy</label><meter id="asta-energy" value="0" min="0" max="3"></meter><span id="asta-energy-value">0 / 3</span></div>
+        </section>
+      </div>
+      <section class="fighter enemy" aria-labelledby="dummy-name">
+        <h2 id="dummy-name">Training Dummy</h2>
+        <div class="stat"><label for="dummy-hp">HP</label><meter id="dummy-hp" value="208" min="0" max="208"></meter><span id="dummy-health">208 / 208</span></div>
+        <p class="intent" id="intent">Next action: Wind up</p>
+      </section>
+    </div>
+
+    <div class="ultimate-title" id="ultimate-title" hidden aria-hidden="true">
+      <p>Ultimate</p>
+      <strong>Getsuga Jujisho</strong>
+    </div>
+
+    <div class="battle-footer">
+      <p class="battle-message" id="message" role="status" aria-atomic="true">Choose an action.</p>
+      <div class="command-region">
+        <div class="commands" id="commands" role="group" aria-label="Battle commands">
+          <button type="button" data-action="attack"><span>Attack</span></button>
+          <button type="button" data-action="skills" aria-controls="skills" aria-expanded="false"><span>Skills</span></button>
+          <button type="button" data-action="guard"><span>Guard</span></button>
+        </div>
+        <div class="commands skills" id="skills" role="group" aria-label="Skills" hidden>
+          <button type="button" data-action="getsuga" data-owner="ichigo" aria-disabled="true">
+            <span>Getsuga Tenshō</span><small>Skill · 2 Energy</small>
+          </button>
+          <button type="button" data-action="ultimate" data-owner="ichigo" aria-disabled="true">
+            <span>Getsuga Jujisho</span><small>Ultimate · 3 Energy</small>
+          </button>
+          <button type="button" data-action="bull-thrush" data-owner="asta" aria-disabled="true" hidden>
+            <span>Bull Thrush</span><small>Skill · 2 Energy</small>
+          </button>
+          <button type="button" data-action="black-meteorite" data-owner="asta" aria-disabled="true" hidden>
+            <span>Black Meteorite</span><small>Ultimate · 3 Energy</small>
+          </button>
+          <button type="button" data-action="back"><span>Back</span></button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

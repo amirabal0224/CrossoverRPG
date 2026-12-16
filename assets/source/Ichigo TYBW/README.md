@@ -13,3 +13,5 @@ The [original sprites and palettes](../../art/Ichigo%20TYBW/source/) and [sound 
 | Base Getsuga Tenshō wind-up and release | 1000, 1001 |
 | Base Getsuga Tenshō charge, projectile, and impact | 1092, 1048, 7050 |
 | Sword impact, guard spark, and hit reaction | 7055, 7000, 7010 |
+
+The Getsuga Jūjishō callout uses the spoken line from 0.86 to 2.95 seconds in the [supplied voice clip](https://www.youtube.com/watch?v=ce8Exv4Zi1U).

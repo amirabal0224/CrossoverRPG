@@ -11,11 +11,13 @@ CrossoverRPG is a browser-based, turn-based RPG with polished 2D pixel art inspi
 
 ## Current status
 
-The game concept and first milestone are confirmed. The repository is in initial setup. A playable build and development commands are pending selection of the browser game stack.
+The standalone battle demo is playable. Ichigo (TYBW) and base-form Asta take turns against the training dummy, with separate HP and Energy. Ichigo can use Getsuga Tenshō and Getsuga Jujisho. Asta can use Bull Thrush and temporarily transform into Black Asta for Black Meteorite. [Play and test the demo](BOOT.md).
+
+The [animation gallery](assets/art/animations/index.html) lets you browse both characters by form and move.
 
 ## Next up
 
-A battle demo comes first. Explore a small area on foot or at a sprint, build danger as you cross different terrain, and trigger a turn-based fight against a training dummy with Ichigo (TYBW) in your party.
+The next step is a small walkable area. Walking and sprinting over different terrain build danger at different rates. When danger reaches the threshold, the dummy fight begins.
 
 ## Story tutorial milestone
 
