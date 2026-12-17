@@ -14,8 +14,11 @@ const categories = ["Transformations", "Movement and stances", "Basic attacks", 
   "Specials and other moves", "Effects and helpers"];
 const libraries = {
   asta: { name: "Asta", data: astaAnimationCatalog, root: "../Asta/animations/", source: "../../source/Asta/README.md" },
+  cloud: { name: "Cloud Strife", data: cloudAnimationCatalog, root: "../Cloud%20Strife/animations/",
+    source: "../../source/Cloud%20Strife/README.md" },
   ichigo: { name: "Ichigo TYBW", data: animationCatalog, root: "../Ichigo%20TYBW/animations/",
     source: "../../source/Ichigo%20TYBW/README.md" },
+  sonic: { name: "Sonic", data: sonicAnimationCatalog, root: "../Sonic/animations/", source: "../../source/Sonic/README.md" },
 };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -177,7 +180,8 @@ function selectClip(choice, button) {
   byId("clip-name").textContent = clip.name;
   const variants = catalog.filter((candidate) => candidate.id === clip.id).length;
   const variant = variants > 1 ? ` · Definition ${clip.variant} of ${variants}` : "";
-  byId("clip-meta").textContent = `${library.name} · ${library.data.forms[clip.form]} · Action ${clip.id}${variant} · AIR line ${clip.line}`;
+  const source = clip.line ? `Action ${clip.id}${variant} · AIR line ${clip.line}` : `Sheet ${clip.id}`;
+  byId("clip-meta").textContent = `${library.name} · ${library.data.forms[clip.form]} · ${source}`;
   byId("controls").hidden = false;
   frameSlider.max = clip.frames.length;
   play.disabled = clip.frames.length === 1;
@@ -266,7 +270,7 @@ function selectCharacter() {
     option.value = key;
     form.append(option);
   }
-  form.value = "base";
+  form.value = Object.hasOwn(library.data.forms, "base") ? "base" : Object.keys(library.data.forms)[0];
   search.value = "";
   renderList();
 }

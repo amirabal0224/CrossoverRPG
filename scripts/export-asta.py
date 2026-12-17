@@ -26,11 +26,12 @@ TRANSFORMS = {
     10000: "black", 10002: "divider", 10003: "divider", 10005: "divider",
     10006: "union", 10007: "union",
 }
-BATTLE_ACTIONS = {0: "idle", 130: "guard", 200: "attack", 1200: "bullWindup", 1201: "bullLeap", 1202: "bullLanding",
+BATTLE_ACTIONS = {0: "idle", 130: "guard", 180: "victory", 200: "attack", 1700: "waterSlash",
+                  1200: "bullWindup", 1201: "bullLeap", 1202: "bullLanding",
                   3000: "meteorite", 10000: "blackTransform", 2000: "blackIdle",
                   11901: "blackThrustForm", 10005: "blackRevert", 5000: "hurt", 5150: "ko"}
 BATTLE_EFFECTS = {
-    (7512, 1): "slash", (7016, 1): "swordContact",
+    (7219, 1): "waterSlashRelease", (7016, 1): "swordContact",
     (7410, 1): "meteoriteFlare", (7405, 1): "meteoriteAura", (3003, 1): "meteoriteWisps",
     (3017, 1): "meteoriteEnergy", (7014, 1): "meteoriteShockwave", (8240, 1): "meteoriteCracks",
     (8261, 1): "meteoriteRocks", (8262, 2): "meteoriteDebris",

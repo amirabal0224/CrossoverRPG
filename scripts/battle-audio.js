@@ -25,7 +25,11 @@ function createBattleAudio(toggle) {
     "meteorite-charge": .27, "meteorite-voice": .92, "meteorite-rush": .32,
     "meteorite-hit": .32, "meteorite-impact": .24 };
   const clips = new Map();
-  for (const [folder, prefix, mix] of [[root, "", levels], [astaRoot, "asta-", astaLevels]]) {
+  const sonicRoot = "assets/audio/Sonic/battle/";
+  const sonicLevels = { "attack-voice": .61, hit: .4, "follow-up-hit": .47, "spin-hit": .46, "spin-release": .35,
+    "super-voice": .7, "super-release": .38, "super-hit": .52 };
+  for (const [folder, prefix, mix] of [[root, "", levels], [astaRoot, "asta-", astaLevels],
+    [sonicRoot, "sonic-", sonicLevels]]) {
     for (const [name, level] of Object.entries(mix)) {
       const clip = new Audio(`${folder}${name}.wav`);
       clip.preload = "auto";

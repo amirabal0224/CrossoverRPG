@@ -1,7 +1,8 @@
 "use strict";
 
 const battleAudio = createBattleAudio(document.querySelector("#mute"));
-const arena = createArena(document.querySelector("#arena"), battleAudio);
+const spriteStyle = createSpriteStyle();
+const arena = createArena(document.querySelector("#arena"), battleAudio, spriteStyle);
 const mainMenu = document.querySelector("#commands");
 const skillsMenu = document.querySelector("#skills");
 const skillsButton = mainMenu.querySelector('[data-action="skills"]');
@@ -10,8 +11,13 @@ const ultimateTitle = document.querySelector("#ultimate-title");
 const ultimateName = ultimateTitle.querySelector("strong");
 const restart = document.querySelector("#restart");
 const testKo = document.querySelector("#test-ko");
+const testVictory = document.querySelector("#test-victory");
 const turn = document.querySelector("#turn");
 const turnItems = [...document.querySelectorAll(".turn-order [data-fighter]")];
+const commandRegion = document.querySelector("#command-region");
+const commandHeading = document.querySelector("#command-heading");
+const commandActor = document.querySelector("#command-actor");
+const commandPortrait = document.querySelector("#command-portrait");
 const intent = document.querySelector("#intent");
 const message = document.querySelector("#message");
 const dummyHp = document.querySelector("#dummy-hp");
@@ -31,6 +37,20 @@ const party = {
     meter: document.querySelector("#asta-energy"),
     energy: document.querySelector("#asta-energy-value"),
   },
+  cloud: {
+    name: "Cloud", damage: 20,
+    hp: document.querySelector("#cloud-hp"),
+    health: document.querySelector("#cloud-health"),
+    meter: document.querySelector("#cloud-energy"),
+    energy: document.querySelector("#cloud-energy-value"),
+  },
+  sonic: {
+    name: "Sonic", damage: 18,
+    hp: document.querySelector("#sonic-hp"),
+    health: document.querySelector("#sonic-health"),
+    meter: document.querySelector("#sonic-energy"),
+    energy: document.querySelector("#sonic-energy-value"),
+  },
 };
 const partyOrder = Object.keys(party);
 const skills = {
@@ -38,6 +58,10 @@ const skills = {
   ultimate: { owner: "ichigo", name: "Getsuga Jujisho", damage: 78, cost: 3, ultimate: true },
   "bull-thrush": { owner: "asta", name: "Bull Thrush", damage: 45, cost: 2 },
   "black-meteorite": { owner: "asta", name: "Black Meteorite", damage: 78, cost: 3, ultimate: true },
+  firaga: { owner: "cloud", name: "Firaga", damage: 44, cost: 2 },
+  "limit-burst": { owner: "cloud", name: "Limit Burst", damage: 78, cost: 3, ultimate: true },
+  spindash: { owner: "sonic", name: "Sudden Spindash", damage: 43, cost: 2 },
+  "super-sonic": { owner: "sonic", name: "Super Sonic", damage: 78, cost: 3, ultimate: true },
 };
 
 let state;
@@ -55,8 +79,11 @@ function render() {
     document.querySelector(`#${id}-card`).dataset.active = String(actor === id);
     arena.setKnockedOut(id, hp === 0);
   }
-  dummyHp.value = state.dummyHp;
-  dummyHealth.textContent = `${state.dummyHp} / ${dummyHp.max}`;
+  const victory = phase === "victory";
+  dummyHp.value = victory ? 0 : 1;
+  dummyHp.setAttribute("aria-valuetext", victory ? "Defeated" : "Unlimited");
+  dummyHealth.textContent = victory ? "KO" : "∞";
+  arena.setActiveFighter(phase === "player" ? actor : null);
   arena.setWoundUp(Boolean(actor && target));
   const name = party[actor]?.name ?? "Dummy";
   turn.textContent = actor ? `${name}’s turn` : phase === "victory" ? "Victory" : "Defeat";
@@ -64,11 +91,16 @@ function render() {
 
   for (const item of turnItems) {
     const id = item.dataset.fighter;
-    item.dataset.ko = String((allies[id]?.hp ?? state.dummyHp) === 0);
+    item.dataset.ko = String(id === "dummy" ? victory : allies[id].hp === 0);
     if (actor === id) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
   }
   if (party[actor]) {
+    if (commandHeading.dataset.fighter !== actor) {
+      commandHeading.dataset.fighter = actor;
+      commandActor.textContent = name;
+      commandPortrait.src = turnItems.find((item) => item.dataset.fighter === actor).querySelector("img").src;
+    }
     skillsMenu.dataset.owner = actor;
     skillsMenu.setAttribute("aria-label", `${name}’s skills`);
     for (const button of skillButtons) {
@@ -78,9 +110,11 @@ function render() {
   }
   mainMenu.hidden = phase !== "player" || menu !== mainMenu;
   skillsMenu.hidden = phase !== "player" || menu !== skillsMenu;
+  commandRegion.hidden = phase !== "player";
   skillsButton.setAttribute("aria-expanded", String(!skillsMenu.hidden));
   restart.disabled = phase === "action" || phase === "enemy";
   testKo.disabled = !actor;
+  testVictory.disabled = !actor;
 }
 
 function showMenu(nextMenu, target = nextMenu.querySelector("button:not([hidden])")) {
@@ -95,7 +129,7 @@ function reset() {
   battleAudio.stop();
   state = {
     allies: Object.fromEntries(partyOrder.map((id) => [id, { hp: party[id].hp.max, energy: 0, guarding: false }])),
-    dummyHp: dummyHp.max, actor: partyOrder[0], phase: "player", target: null, targetIndex: 0,
+    actor: partyOrder[0], phase: "player", target: null, targetIndex: 0,
   };
   arena.setOutcome("");
   message.textContent = "Choose Ichigo’s action.";
@@ -175,12 +209,11 @@ async function choose(action) {
     result = `${member.name} guarded.`;
   } else {
     const name = skill?.name ?? "Attack";
-    const damage = Math.min(skill?.damage ?? member.damage, state.dummyHp);
+    const damage = skill?.damage ?? member.damage;
     if (skill?.ultimate) ultimateName.textContent = name;
     ultimateTitle.hidden = !skill?.ultimate;
     message.textContent = `${member.name} uses ${name}.`;
     await arena.play(action, id, () => {
-      state.dummyHp -= damage;
       ally.energy = skill ? ally.energy - skill.cost : Math.min(member.meter.max, ally.energy + 1);
       render();
     });
@@ -189,24 +222,25 @@ async function choose(action) {
     result = `${member.name} dealt ${damage} damage.`;
   }
 
-  if (state.dummyHp === 0) {
-    finish("victory", `${result} Your party defeated the training dummy.`);
-    return;
-  }
   const next = partyOrder.slice(partyOrder.indexOf(id) + 1).find((name) => state.allies[name].hp > 0);
   if (next) startPlayerTurn(next, result);
   else await enemyTurn(result);
 }
 
 restart.addEventListener("click", reset);
-testKo.addEventListener("click", () => {
+function endTestBattle(outcome, summary) {
   battleRun++;
   arena.cancel();
   battleAudio.stop();
   ultimateTitle.hidden = true;
+  finish(outcome, summary);
+}
+
+testKo.addEventListener("click", () => {
   for (const ally of Object.values(state.allies)) ally.hp = 0;
-  finish("defeat", "Your party was knocked out.");
+  endTestBattle("defeat", "Your party was knocked out.");
 });
+testVictory.addEventListener("click", () => endTestBattle("victory", "Your party defeated the training dummy."));
 for (const button of document.querySelectorAll("[data-action]")) {
   button.addEventListener("click", () => {
     if (state.phase !== "player" || !menu.contains(button) || button.getAttribute("aria-disabled") === "true") return;

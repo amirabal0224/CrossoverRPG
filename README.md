@@ -11,9 +11,11 @@ CrossoverRPG is a browser-based, turn-based RPG with polished 2D pixel art inspi
 
 ## Current status
 
-The standalone battle demo is playable. Ichigo (TYBW) and base-form Asta take turns against the training dummy, with separate HP and Energy. Ichigo can use Getsuga Tenshō and Getsuga Jujisho. Asta can use Bull Thrush and temporarily transform into Black Asta for Black Meteorite. [Play and test the demo](BOOT.md).
+The Training Grounds battle demo is playable in a browser. Ichigo (TYBW), base-form Asta, Cloud Strife, and Sonic form a four-person party against a Training Dummy with unlimited HP. Each party member has their own HP and Energy and can attack, guard, or spend Energy on abilities. Use **Defeat dummy** to trigger victory and see the party’s victory poses.
 
-The [animation gallery](assets/art/animations/index.html) lets you browse both characters by form and move.
+Ichigo uses Getsuga Tenshō and Getsuga Jūjishō. Asta uses Bull Thrush and temporarily transforms into Black Asta for Black Meteorite. Cloud casts Firaga and unleashes a sword combo with Limit Burst. Sonic uses Sudden Spindash and transforms into Super Sonic for a high-speed strike. Each ultimate has a portrait cut-in. [Play the demo](BOOT.md).
+
+Browse all four characters by form and move in the [animation gallery](assets/art/animations/index.html).
 
 ## Next up
 
@@ -27,12 +29,3 @@ The story tutorial takes the player through the opening battles and into Chapter
 2. Face a major story villain who wipes the party in a scripted defeat. The goddess of the realm rescues the player and leads them into their first summon.
 3. Make a rerollable 10-pull with a guaranteed highest-rarity character. The player can reroll before accepting a result so they can start with a favorite.
 4. Learn party building using the recruited characters and enter Chapter 1, where more tutorials follow as the story progresses.
-
-## Repository layout
-
-| Path | Purpose |
-| --- | --- |
-| `scripts/` | Development and project utility scripts |
-| `assets/art/` | Pixel art, sprites, tiles, backgrounds, and interface art |
-| `assets/audio/sfx/` | Sound effects |
-| `assets/audio/music/` | Music |

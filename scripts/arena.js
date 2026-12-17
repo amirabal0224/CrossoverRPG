@@ -2,6 +2,11 @@
 
 const idleCycle = 1500;
 const idleFrames = [[0, 0], [230, 1], [470, 2], [735, 3], [1010, 2], [1260, 1]];
+// Ichigo base-form AIR action 180. Each PNG uses its original SFF foot anchor.
+const ichigoVictoryFrames = [
+  [0, 103, 18, 48], [170, 104, 18, 57], [335, 105, 24, 57],
+  [750, 4, 23, 59], [800, 109, 22, 57],
+];
 const astaIdleCycle = 1500;
 const astaIdleFrames = [[0, 0], [250, 1], [470, 2], [680, 3], [930, 2], [1150, 1], [1370, 0]];
 const attackFrames = [[0, 17], [85, 18], [170, 19], [255, 20], [340, 4], [420, 5],
@@ -10,10 +15,10 @@ const getsugaFrames = [[0, 11], [280, 12], [390, 13], [480, 14], [580, 15], [640
   [720, 13], [810, 14], [920, 15], [1450, 0]];
 const getsugaCharge = 180;
 const getsugaRelease = 720;
-const meteoriteTiming = { duration: 4680, impact: 2290 };
+const meteoriteTiming = { duration: 4860, impact: 2290 };
 const meteoritePortraitDuration = 720;
 const meteoriteBeats = { plant: 515, transform: 1390, thrust: 1830, pass: 2530,
-  retreat: 3420, home: 4060, revert: 4210 };
+  retreat: 3600, home: 4200, revert: 4340 };
 const bullTiming = { duration: 1750, impact: 1050 };
 const motions = {
   attack: { duration: 1120, impact: 540 },
@@ -21,6 +26,7 @@ const motions = {
   getsuga: { duration: 1780, impact: 1120 },
   "bull-thrush": bullTiming,
   "black-meteorite": meteoriteTiming,
+  ...cloudTiming,
   ultimate: ultimateTiming,
   windup: { duration: 560 },
   swing: { duration: 800, impact: 440 },
@@ -45,9 +51,10 @@ const soundCues = {
     [meteoriteTiming.impact, "asta-meteorite-hit"],
     [meteoriteTiming.impact + 290, "asta-meteorite-impact"], [meteoriteBeats.revert, "asta-black-revert"]],
 };
-const astaSwing = 465;
+const astaSwing = 430;
 const astaAttackSounds = [[0, "asta-attack-voice"], [astaSwing, "asta-attack-swing"], [motions.attack.impact, "asta-attack-hit"]];
-const astaAttackPoses = [[0, 0], [astaSwing, 1], [625, 2], [780, 3]];
+const astaAttackPoses = [[0, 0], [75, 1], [155, 2], [240, 3], [320, 4],
+  [astaSwing, 5], [540, 6], [605, 7], [670, 8], [810, 9], [960, 10]];
 const bullPoses = [[0, ["bullWindup", 0]], [145, ["bullWindup", 1]], [255, ["bullWindup", 3]],
   [350, ["bullWindup", 4]], [465, ["bullWindup", 5]], [540, ["bullLeap", 1]], [655, ["bullLeap", 2]],
   [840, ["bullLeap", 3]], [970, ["bullLeap", 4]], [bullTiming.impact, ["bullLanding", 0]],
@@ -62,8 +69,8 @@ const meteoritePoses = [[0, ["meteorite", 0]], [190, ["meteorite", 1]], [320, ["
   [meteoriteBeats.revert + 210, ["blackRevert", 3]], [meteoriteBeats.revert + 290, ["blackRevert", 4]],
   [meteoriteBeats.revert + 380, ["idle", 0]]];
 const battlefield = {
-  party: [{ x: 196, y: 247 }, { x: 115, y: 252 }, { x: 130, y: 227 }, { x: 74, y: 248 }],
-  enemies: [{ x: 425, y: 247 }, { x: 472, y: 270 }, { x: 492, y: 225 }, { x: 534, y: 266 }, { x: 558, y: 228 }],
+  party: [{ x: 367, y: 223 }, { x: 418, y: 252 }, { x: 484, y: 219 }, { x: 537, y: 248 }],
+  enemies: [{ x: 165, y: 250 }, { x: 123, y: 273 }, { x: 123, y: 225 }, { x: 62, y: 266 }, { x: 68, y: 229 }],
   heroScale: 4 / 3,
   dummyScale: .72,
 };
@@ -85,20 +92,26 @@ function aimBetween(from, to) {
   };
 }
 
-function createArena(canvas, audio) {
+function idleBreath(age, cycle) {
+  const breath = (1 - Math.cos(age / cycle * Math.PI * 2)) / 2;
+  return 1 + breath * .012;
+}
+
+function createArena(canvas, audio, spriteStyle) {
   const width = 640;
   const height = 320;
   const moon = { x: 324, y: 99 };
-  const bitmapScale = canvas.width / width;
   const ctx = canvas.getContext("2d");
-  ctx.setTransform(bitmapScale, 0, 0, canvas.height / height, 0, 0);
+  let bitmapScale;
+  let view;
   const { heroScale, dummyScale } = battlefield;
-  const slots = [...battlefield.party, ...battlefield.enemies];
-  const positions = slots.map((slot) => ({ ...slot }));
-  const hero = positions[0];
-  const asta = positions[1];
-  const dummy = positions[battlefield.party.length];
-  const ultimate = createIchigoUltimate(ctx, hero, dummy, heroScale, moon);
+  const astaScale = 1.38;
+  const astaBodyWidth = 1.16;
+  const [hero, asta, cloudHome, sonicHome] = battlefield.party;
+  const [dummy] = battlefield.enemies;
+  const ultimate = createIchigoUltimate(ctx, hero, dummy, heroScale, moon, spriteStyle);
+  const cloud = createCloudRenderer(ctx, cloudHome, dummy, spriteStyle);
+  const sonic = createSonicRenderer(ctx, sonicHome, dummy);
   const scenery = document.createElement("canvas");
   scenery.width = width;
   scenery.height = height;
@@ -108,11 +121,23 @@ function createArena(canvas, audio) {
   atlas.src = "assets/art/Ichigo%20TYBW/ichigo-battle.png";
   const ichigoKo = new Image();
   ichigoKo.src = "assets/art/Ichigo%20TYBW/animations/frames/5/8.png";
+  const ichigoVictoryImages = new Map(ichigoVictoryFrames.map(([, id]) => {
+    const image = new Image();
+    image.src = `assets/art/Ichigo%20TYBW/animations/frames/1/${id}.png`;
+    return [id, image];
+  }));
+  let victoryStart = 0;
   const astaImages = new Map();
+  const astaReadyBodies = new Set();
+  const astaIdlePaths = new Set(astaBattleArt.idle.map(([[path]]) => path));
+  let lastAstaBody;
   for (const frames of Object.values(astaBattleArt)) {
     for (const [[path]] of frames) {
       if (astaImages.has(path)) continue;
       const image = new Image();
+      image.addEventListener("load", () => {
+        image.decode().then(() => astaReadyBodies.add(path), () => {});
+      }, { once: true });
       image.src = "assets/art/Asta/animations/" + path;
       astaImages.set(path, image);
     }
@@ -126,19 +151,43 @@ function createArena(canvas, audio) {
   let finishMotion;
   let outcome = "";
   let woundUp = false;
-  let idleStart;
   const knockedOut = new Set();
+  const partyPositions = { ichigo: hero, asta, cloud: cloudHome, sonic: sonicHome };
+  let activeFighter;
 
-  function fitFormation() {
-    const aspect = canvas.clientWidth / canvas.clientHeight;
-    // Cover crops the sides on intermediate aspect ratios. Fit the formation inside that view.
-    const fit = aspect > 4 / 3 && aspect < 2 ? aspect / 2 : 1;
-    for (const [index, slot] of slots.entries()) {
-      positions[index].x = Math.round(width / 2 + (slot.x - width / 2) * fit);
-    }
+  function resize() {
+    const density = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * density));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * density));
+    // Keep the fighters in frame on narrow screens and preserve square sprite pixels.
+    bitmapScale = Math.min(canvas.width / 552, canvas.height / height);
+    const offsetX = Math.round((canvas.width - width * bitmapScale) / 2);
+    const offsetY = Math.round((canvas.height - height * bitmapScale) * .38 - 5 * bitmapScale);
+    view = {
+      left: -offsetX / bitmapScale, top: -offsetY / bitmapScale,
+      width: canvas.width / bitmapScale, height: canvas.height / bitmapScale,
+    };
+    ctx.setTransform(bitmapScale, 0, 0, bitmapScale, offsetX, offsetY);
   }
-  fitFormation();
-  new ResizeObserver(fitFormation).observe(canvas);
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+
+  function paintBackdrop() {
+    const { left, top, width: visibleWidth, height: visibleHeight } = view;
+    const bottom = top + visibleHeight;
+    const centerTop = 54;
+    const centerBottom = 275;
+    const sourceLeft = Math.max(0, left);
+    const sourceWidth = Math.min(width, visibleWidth);
+    // Extend the sky and foreground around the camera while keeping the battle plane aligned.
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(scenery, sourceLeft, 0, sourceWidth, centerTop,
+      left, top, visibleWidth, centerTop - top);
+    ctx.drawImage(scenery, sourceLeft, centerTop, sourceWidth, centerBottom - centerTop,
+      left, centerTop, visibleWidth, centerBottom - centerTop);
+    ctx.drawImage(scenery, sourceLeft, centerBottom, sourceWidth, height - centerBottom,
+      left, centerBottom, visibleWidth, bottom - centerBottom);
+  }
 
   function rect(context, color, x, y, w, h) {
     context.fillStyle = color;
@@ -242,10 +291,23 @@ function createArena(canvas, audio) {
     rect(background, shade, 0, 279, width, 41);
   }
 
+  function drawDummyFace(context) {
+    polygon(context, "#6d4b30", [[-15, -83], [-10, -99], [9, -99], [16, -85], [10, -75], [-10, -75]]);
+    polygon(context, "#c49655", [[-11, -82], [-8, -96], [8, -96], [12, -85], [7, -78], [-8, -78]]);
+    polygon(context, "#e2bd71", [[-11, -93], [-7, -97], [11, -97], [15, -92], [14, -88], [-15, -88]]);
+    rect(context, "#865539", -7, -84, 14, 2);
+    rect(context, "#55412c", -7, -89, 3, 3);
+    rect(context, "#55412c", 4, -89, 3, 3);
+  }
+
+  const dummyPortrait = document.querySelector("#dummy-turn-portrait").getContext("2d");
+  dummyPortrait.translate(18, 103);
+  drawDummyFace(dummyPortrait);
+
   function drawDummy(x, tilt, active, time) {
     ctx.save();
     ctx.translate(Math.round(x), dummy.y - 1);
-    ctx.scale(dummyScale, dummyScale);
+    ctx.scale(dummyScale * aimBetween(hero, dummy).facing, dummyScale);
     ctx.rotate(tilt);
     polygon(ctx, "#29302c", [[-31, 0], [31, 0], [24, -11], [-24, -11]]);
     rect(ctx, "#42473a", -23, -11, 46, 6);
@@ -257,12 +319,7 @@ function createArena(canvas, audio) {
     polygon(ctx, "#b48149", [[-17, -71], [16, -71], [18, -52], [13, -37], [-13, -37], [-18, -52]]);
     rect(ctx, "#4e3d2d", -19, -54, 38, 5);
     rect(ctx, "#ddbd78", -18, -54, 36, 2);
-    polygon(ctx, "#6d4b30", [[-15, -83], [-10, -99], [9, -99], [16, -85], [10, -75], [-10, -75]]);
-    polygon(ctx, "#c49655", [[-11, -82], [-8, -96], [8, -96], [12, -85], [7, -78], [-8, -78]]);
-    polygon(ctx, "#e2bd71", [[-11, -93], [-7, -97], [11, -97], [15, -92], [14, -88], [-15, -88]]);
-    rect(ctx, "#865539", -7, -84, 14, 2);
-    rect(ctx, "#55412c", -7, -89, 3, 3);
-    rect(ctx, "#55412c", 4, -89, 3, 3);
+    drawDummyFace(ctx);
     rect(ctx, "#cd9b57", -10, -45, 21, 2);
     rect(ctx, "#e9cf8b", -29, -65, 4, 7);
     rect(ctx, "#e9cf8b", 25, -65, 4, 7);
@@ -286,10 +343,16 @@ function createArena(canvas, audio) {
   }
 
   function drawAsta(clip, index, x, y, scale, { angle = 0, facing = 1, blend = "source-over",
-    breath = 1, sway = 0, opacity = 1, stretchY = 1, filter = "none" } = {}) {
-    const [[path, w, h, ax, ay], dx, dy, , flip] = astaBattleArt[clip][index];
+    breath = 1, opacity = 1, stretchY = 1, filter = "none", body = false } = {}) {
+    const requested = astaBattleArt[clip][index];
+    const frame = body && !astaReadyBodies.has(requested[0][0])
+      ? lastAstaBody ?? astaBattleArt.idle.find((pose) => astaReadyBodies.has(pose[0][0]))
+      : requested;
+    if (!frame) return;
+    const [[path, w, h, ax, ay], dx, dy, , flip] = frame;
     const image = astaImages.get(path);
     if (!image.naturalWidth) return;
+    if (body) lastAstaBody = frame;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = blend;
@@ -297,21 +360,31 @@ function createArena(canvas, audio) {
     ctx.filter = filter;
     ctx.translate(Math.round(x * bitmapScale) / bitmapScale, Math.round(y * bitmapScale) / bitmapScale);
     ctx.rotate(angle);
-    ctx.scale(scale * facing * (flip.includes("H") ? -1 : 1), scale * stretchY * (flip.includes("V") ? -1 : 1));
-    ctx.transform(1, 0, sway, breath, 0, 0);
-    ctx.drawImage(image, dx - ax, dy - ay, w, h);
+    const widthRatio = body ? (astaIdlePaths.has(path) ? 1.08 : astaBodyWidth) : 1;
+    ctx.scale(scale * widthRatio * facing * (flip.includes("H") ? -1 : 1),
+      scale * stretchY * breath * (flip.includes("V") ? -1 : 1));
+    if (body) spriteStyle.drawAstaBody(ctx, image, dx - ax, dy - ay, w, h, ax, ay);
+    else ctx.drawImage(image, dx - ax, dy - ay, w, h);
     ctx.restore();
   }
 
   function drawAstaStand(x, y, idleAge, facing) {
     if (knockedOut.has("asta")) {
-      drawAsta("ko", 0, x, y, heroScale, { facing });
+      drawAsta("ko", 0, x, y, astaScale, { facing, body: true });
       return;
     }
-    const phase = idleAge / astaIdleCycle * Math.PI * 2;
-    // Breathe around the AIR sprite origin to keep his feet in place.
-    drawAsta("idle", poseAt(astaIdleFrames, idleAge), x, y, heroScale,
-      { facing, breath: 1 + (1 - Math.cos(phase)) * .014, sway: .018 * Math.sin(phase) });
+    drawAsta("idle", poseAt(astaIdleFrames, idleAge), x, y, astaScale,
+      { facing, body: true, breath: idleBreath(idleAge, astaIdleCycle) });
+  }
+
+  function drawAstaVictory(age, facing) {
+    let end = 0;
+    const frames = astaBattleArt.victory;
+    const index = frames.findIndex(([, , , ticks]) => {
+      end += ticks * 1000 / 60;
+      return age < end;
+    });
+    drawAsta("victory", index < 0 ? frames.length - 1 : index, asta.x, asta.y, astaScale, { facing, body: true });
   }
 
   function drawAstaThrust(x, y, facing) {
@@ -319,11 +392,15 @@ function createArena(canvas, audio) {
     const [[posePath, width, height, axisX, axisY]] = astaBattleArt.meteorite[8];
     const form = astaImages.get(formPath);
     const pose = astaImages.get(posePath);
-    if (!form.naturalWidth || !pose.naturalWidth) return;
+    if (!astaReadyBodies.has(formPath) || !astaReadyBodies.has(posePath)) {
+      drawAsta("meteorite", 8, x, y, astaScale, { facing, body: true });
+      return;
+    }
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(x * bitmapScale) / bitmapScale, Math.round(y * bitmapScale) / bitmapScale);
-    ctx.scale(heroScale * facing, heroScale);
+    ctx.scale(astaScale * astaBodyWidth * facing, astaScale);
+    ctx.filter = spriteStyle.characterFilter();
     ctx.translate(-axisX, -axisY);
 
     // The wing and transformed head come from the Black Form Meteorite source.
@@ -349,10 +426,8 @@ function createArena(canvas, audio) {
     const retreat = smooth(fraction(age, meteoriteBeats.retreat, meteoriteBeats.home));
     const contact = Math.max(0, aim.length - 94);
     // Keep the fighter well clear of the blast, with room for the extended blade.
-    const aspect = canvas.clientWidth / canvas.clientHeight;
-    const edge = aspect > 4 / 3 && aspect < 2 ? height * aspect / 2 : width / 2;
-    const targetOffset = (dummy.x - width / 2) * aim.facing;
-    const room = edge - 114 - targetOffset;
+    const distanceToEdge = aim.facing === -1 ? dummy.x - view.left : view.left + view.width - dummy.x;
+    const room = distanceToEdge - 114;
     const landing = aim.length + Math.max(49, Math.min(91, room));
     const distance = contact * thrust + (landing - contact) * pass;
     return aim.point(distance * (1 - retreat) / (aim.length || 1));
@@ -364,31 +439,46 @@ function createArena(canvas, audio) {
     drawAsta(clip, frame, x, y, scale, style);
   }
 
+  function drawAstaWaterAttack(impactAge, targetY, aim, quiet) {
+    const { facing } = aim;
+    for (const [delay, diagonal] of [[12, -.65], [68, .65]]) {
+      const trail = (impactAge - delay) / 185;
+      if (trail < 0 || trail >= 1) continue;
+      // Both cuts share the target's center. The second appears across the first.
+      drawAstaEffect("waterSlashRelease", trail * .70, dummy.x, targetY, quiet ? .43 : .58,
+        { facing: -facing, angle: aim.angle + facing * diagonal, stretchY: .84,
+          blend: "lighter", opacity: .87 * (1 - fraction(trail, .36, 1)) });
+    }
+    drawAstaEffect("swordContact", impactAge / 170, dummy.x, targetY, quiet ? .21 : .27,
+      { facing, angle: aim.angle, blend: "lighter", opacity: .78 * (1 - fraction(impactAge, 0, 170)) });
+  }
+
   function drawMeteoriteCharge(age, fighter, aim) {
     const plant = (age - meteoriteBeats.plant) / 480;
-    const swordX = asta.x + 12 * aim.facing;
+    const { facing } = aim;
+    const swordX = asta.x + 12 * facing;
     const contact = (age - meteoriteBeats.plant) / 200;
     drawAstaEffect("swordContact", contact, swordX, asta.y - 1, .27,
-      { blend: "lighter", stretchY: .56, opacity: .95 * (1 - contact) });
+      { facing, blend: "lighter", stretchY: .56, opacity: .95 * (1 - contact) });
     drawAstaEffect("meteoriteShockwave", plant, swordX, asta.y, .29 + .28 * plant,
-      { blend: "lighter", stretchY: .61, opacity: .8 * (1 - plant) });
+      { facing, blend: "lighter", stretchY: .61, opacity: .8 * (1 - plant) });
     drawAstaEffect("meteoriteCracks", (age - meteoriteBeats.plant) / 900, swordX, asta.y, .30,
-      { blend: "multiply", stretchY: .48, opacity: .78 });
+      { facing, blend: "multiply", stretchY: .48, opacity: .78 });
     const wisps = (age - meteoriteBeats.plant) / 560;
     drawAstaEffect("meteoriteWisps", wisps, asta.x, asta.y - 18, 1.3,
-      { blend: "lighter", opacity: .83 * (1 - wisps) });
+      { facing, blend: "lighter", opacity: .83 * (1 - wisps) });
     const flare = (age - meteoriteBeats.plant - 300) / 590;
     drawAstaEffect("meteoriteFlare", flare, asta.x, asta.y - 37, .38,
-      { blend: "lighter", opacity: .64 * (1 - flare) });
+      { facing, blend: "lighter", opacity: .64 * (1 - flare) });
     const aura = (age - meteoriteBeats.plant - 245) / 790;
     drawAstaEffect("meteoriteAura", aura, fighter.x, fighter.y - 38, .45,
-      { blend: "lighter", opacity: .72 * (1 - aura ** 3) });
+      { facing, blend: "lighter", opacity: .72 * (1 - aura ** 3) });
     const wind = (age - 970) / 600;
     drawAstaEffect("blackWind", wind, asta.x, asta.y - 12, .74,
-      { blend: "lighter", opacity: .82 * (1 - wind) });
+      { facing, blend: "lighter", opacity: .82 * (1 - wind) });
     const transform = (age - meteoriteBeats.transform + 90) / 440;
     drawAstaEffect("blackLightning", transform, asta.x, asta.y + 13, .44,
-      { blend: "lighter", filter: "hue-rotate(180deg) saturate(1.6)", opacity: .78 * (1 - transform ** 2) });
+      { facing, blend: "lighter", filter: "hue-rotate(180deg) saturate(1.6)", opacity: .78 * (1 - transform ** 2) });
   }
 
   function drawBlackThrust(age, fighter, aim) {
@@ -398,9 +488,9 @@ function createArena(canvas, audio) {
     const bladeY = fighter.y - 22;
     drawMeteoriteGlow(bladeX, bladeY, 63, .28 * Math.sin(Math.PI * thrust));
     drawAstaEffect("blackDust", thrust, fighter.x - 25 * aim.facing, fighter.y, .51,
-      { blend: "lighter", filter: "sepia(1) saturate(3) hue-rotate(325deg)", opacity: .62 * (1 - thrust) });
+      { facing: aim.facing, blend: "lighter", filter: "sepia(1) saturate(3) hue-rotate(325deg)", opacity: .62 * (1 - thrust) });
     drawAstaEffect("meteoriteFlare", .26 + .51 * thrust, bladeX - 35 * aim.facing, bladeY, .27,
-      { blend: "lighter", angle: aim.angle, stretchY: .28, opacity: .63 * Math.sin(Math.PI * thrust) });
+      { facing: aim.facing, blend: "lighter", angle: aim.angle, stretchY: .28, opacity: .63 * Math.sin(Math.PI * thrust) });
     drawAstaEffect("blackSlashArc", thrust, bladeX, bladeY, .24,
       { blend: "lighter", angle: aim.angle - aim.facing * Math.PI / 2, facing: aim.facing,
         stretchY: .45, opacity: .74 * (1 - thrust) });
@@ -455,46 +545,45 @@ function createArena(canvas, audio) {
     ctx.restore();
   }
 
-  function drawMeteoriteImpact(age, bladeY, targetY, quiet) {
+  function drawMeteoriteImpact(age, bladeY, targetY, quiet, aim) {
+    const { facing, angle } = aim;
     const contact = age / 225;
     drawAstaEffect("swordContact", contact, dummy.x, bladeY, quiet ? .24 : .31,
-      { blend: "lighter", angle: -.28, stretchY: .63, opacity: .88 * (1 - contact) });
+      { facing, blend: "lighter", angle: angle - facing * .28, stretchY: .63, opacity: .88 * (1 - contact) });
     const burst = age / 770;
     const light = "lighter";
-    drawAstaEffect("meteoriteEnergy", burst, dummy.x, targetY, quiet ? .29 : .45 + .31 * burst,
-      { blend: light, opacity: 1 - burst });
+    drawAstaEffect("meteoriteEnergy", burst, dummy.x, targetY, quiet ? .29 : .42 + .27 * burst,
+      { facing, blend: light, opacity: .82 * (1 - burst) });
     if (quiet) return;
 
     const ground = dummy.y - 2;
     const flare = age / 540;
     if (flare < 1) {
-      drawMeteoriteGlow(dummy.x, bladeY, 92 + 44 * flare, .38 * (1 - flare));
+      drawMeteoriteGlow(dummy.x, bladeY, 79 + 39 * flare, .33 * (1 - flare));
       drawAstaEffect("meteoriteFlare", flare, dummy.x, bladeY, .34,
-        { blend: light, stretchY: .45, opacity: .76 * (1 - flare) });
+        { facing, blend: light, stretchY: .45, opacity: .76 * (1 - flare) });
     }
     const ring = age / 620;
     drawAstaEffect("meteoriteAura", ring, dummy.x, ground - 5, .35 + .52 * ring,
-      { blend: light, stretchY: .43, opacity: .84 * (1 - ring) });
+      { facing, blend: light, stretchY: .43, opacity: .84 * (1 - ring) });
     drawMeteoriteEmbers(age, dummy.x, bladeY);
 
     const waves = age / 655;
-    drawAstaEffect("meteoriteCracks", age / 1140, dummy.x, ground, .72,
-      { blend: "multiply", stretchY: .47, opacity: .85 * (1 - age / 1140) });
     drawAstaEffect("meteoriteShockwave", waves, dummy.x, ground, .49 + waves * .61,
-      { blend: light, filter: "sepia(1) saturate(3) hue-rotate(325deg)", stretchY: .62, opacity: .82 * (1 - waves) });
+      { facing, filter: "sepia(1) saturate(3) hue-rotate(325deg)", stretchY: .47, opacity: .8 * (1 - waves) });
     const rocks = (age - 240) / 765;
     drawAstaEffect("meteoriteRocks", rocks, dummy.x, ground + 5, .68,
-      { opacity: .98 * (1 - rocks ** 2) });
+      { facing, opacity: .98 * (1 - rocks ** 2) });
     const debris = (age - 280) / 760;
     drawAstaEffect("meteoriteDebris", debris, dummy.x, targetY + 11, .68 + .41 * debris,
-      { opacity: .97 * (1 - debris ** 2) });
+      { facing, opacity: .97 * (1 - debris ** 2) });
 
     const bolt = (age - 210) / 235;
     drawAstaEffect("meteoriteBolt", bolt, dummy.x, ground, .63,
-      { blend: light, filter: "hue-rotate(145deg) saturate(1.6)", opacity: .83 * (1 - bolt) });
+      { facing, blend: light, filter: "hue-rotate(145deg) saturate(1.6)", opacity: .83 * (1 - bolt) });
     const blast = (age - 290) / 900;
-    drawAstaEffect("meteoriteExplosion", blast, dummy.x, ground + 11, .71,
-      { opacity: 1 - smooth(fraction(blast, .42, 1)) });
+    drawAstaEffect("meteoriteExplosion", blast, dummy.x, ground + 8, .60 + .12 * blast,
+      { facing, stretchY: 1.12, opacity: 1 - smooth(fraction(blast, .58, 1)) });
   }
 
   function drawEffect(clip, elapsed, duration, x, y, scale, opacity = 1,
@@ -518,29 +607,39 @@ function createArena(canvas, audio) {
 
   function paint(time) {
     const move = animation?.name ?? "";
-    const age = animation ? fraction(time - animation.start, 0, animation.duration) * motions[move].duration : 0;
+    const age = animation ? fraction(time - animation.start, 0, animation.duration) * animation.motion.duration : 0;
     const quiet = reducedMotion.matches;
-    const idling = !quiet && (!move || move === "windup") && outcome !== "defeat";
-    if (idleStart === undefined || !idling) idleStart = time;
-    const idleAge = (time - idleStart) % idleCycle;
+    const victory = outcome === "victory";
+    const victoryAge = victory ? (quiet ? Infinity : Math.max(0, time - victoryStart)) : null;
+    const idleAge = quiet ? 0 : time % idleCycle;
     const astaIdleAge = quiet ? 0 : time % astaIdleCycle;
+    const isCloud = animation?.actor === "cloud";
+    const isSonic = animation?.actor === "sonic";
+    const isIchigoIdle = !victory && animation?.actor !== "ichigo" && !knockedOut.has("ichigo");
+    const isAstaIdle = !victory && animation?.actor !== "asta" && !knockedOut.has("asta");
+    const cloudState = { time, quiet, victoryAge, ko: knockedOut.has("cloud") };
+    const sonicState = { time, quiet, victoryAge, ko: knockedOut.has("sonic") };
     if (move === "ultimate") {
-      ultimate.paint(age, scenery, drawDummy, quiet, () => {
+      ultimate.paint(age, paintBackdrop, view, drawDummy, quiet, () => {
+        cloud.paint(cloudState);
+        sonic.paint(sonicState);
         ellipse(ctx, "#1a1e20a8", asta.x, asta.y, 23.5 * heroScale, 3.5 * heroScale);
+        if (isAstaIdle) spriteStyle.drawAstaParticles(ctx, asta.x, asta.y, time, quiet);
         drawAstaStand(asta.x, asta.y, astaIdleAge, aimBetween(asta, dummy).facing);
       });
       requestAnimationFrame(paint);
       return;
     }
-    const breathPhase = idleAge / idleCycle * Math.PI * 2;
-    const breath = 1 + (1 - Math.cos(breathPhase)) * .014;
-    const sway = Math.sin(breathPhase) * .018;
-    const hitAt = motions[move]?.impact ?? 0;
+    const hitAt = animation?.motion.impact ?? 0;
     const impactAge = age - hitAt;
-    const recoil = smooth(fraction(impactAge, 0, 90)) * (1 - smooth(fraction(impactAge, 110, 330)));
+    const isSonicCombo = isSonic && move === "attack";
+    const hitBeats = move === "limit-burst" ? cloudLimitHits : move === "super-sonic" ? sonicSuperHits
+      : isSonicCombo ? sonicAttackHits : [hitAt];
+    const contactAge = age - (hitBeats.findLast((beat) => age >= beat) ?? hitBeats[0]);
+    const recoil = smooth(fraction(contactAge, 0, 90)) * (1 - smooth(fraction(contactAge, 110, 330)));
     let heroFrame = poseAt(idleFrames, idleAge);
     const isAsta = animation?.actor === "asta";
-    const acting = isAsta ? asta : hero;
+    const acting = partyPositions[animation?.actor] ?? hero;
     const aim = aimBetween(acting, dummy);
     let fighter = acting;
     let astaClip;
@@ -549,7 +648,7 @@ function createArena(canvas, audio) {
     let tilt = woundUp ? .16 : 0;
     if (move === "attack") {
       heroFrame = poseAt(attackFrames, age);
-      astaClip = "attack";
+      astaClip = "waterSlash";
       astaFrame = poseAt(astaAttackPoses, age);
       const approach = quiet ? 0 : smooth(fraction(age, 0, 350)) - smooth(fraction(age, 695, 1040));
       const reach = Math.max(0, aim.length - 51) / (aim.length || 1);
@@ -575,7 +674,7 @@ function createArena(canvas, audio) {
       astaFrame = 0;
     }
     if (move === "getsuga") heroFrame = poseAt(getsugaFrames, age);
-    if (move === "attack" || move === "getsuga" || move === "bull-thrush" || move === "black-meteorite") {
+    if (["attack", "getsuga", "bull-thrush", "black-meteorite", "firaga", "limit-burst", "spindash", "super-sonic"].includes(move)) {
       tilt += .24 * recoil;
     }
     if (move === "windup") tilt = .16 * smooth(fraction(age, 0, 380));
@@ -588,36 +687,72 @@ function createArena(canvas, audio) {
       astaClip = "hurt";
       astaFrame = 0;
     }
-    if (outcome === "victory") tilt = 1.19;
+    if (victory) tilt = 1.19;
 
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(scenery, 0, 0);
+    paintBackdrop();
+    if (!move && partyPositions[activeFighter] && !knockedOut.has(activeFighter)) {
+      const { x, y } = partyPositions[activeFighter];
+      ellipse(ctx, "#8de3e977", x, y + 1, 34, 7);
+      ellipse(ctx, "#18383e", x, y, 31, 4);
+    }
+    if (move === "limit-burst" && !quiet && age < limitRelease) {
+      ultimate.drawCutIn(age, limitRelease, cloud.paintPortrait);
+    }
+    if (move === "super-sonic" && !quiet && age < sonicCutIn) {
+      ultimate.drawCutIn(age, sonicCutIn, sonic.paintPortrait);
+    }
+    if (move === "super-sonic" && !quiet && age >= sonicCutIn) {
+      const { left, top, width, height } = view;
+      const dim = fraction(age, sonicCutIn, sonicSuper.launch) * (1 - fraction(age, hitAt + 70, sonicSuper.retreat + 210));
+      ctx.fillStyle = `rgba(10, 16, 26, ${dim * .25})`;
+      ctx.fillRect(left, top, width, height);
+    }
     if (move === "black-meteorite" && !quiet) {
       const dim = fraction(age, 0, 270) * (1 - fraction(age, meteoriteBeats.retreat, meteoriteBeats.revert));
-      rect(ctx, `rgba(13, 15, 21, ${dim * .45})`, 0, 0, width, height);
+      const { left, top, width, height } = view;
+      ctx.fillStyle = `rgba(13, 15, 21, ${dim * .45})`;
+      ctx.fillRect(left, top, width, height);
       if (age < meteoritePortraitDuration) ultimate.drawCutIn(age, meteoritePortraitDuration, paintMeteoritePortrait);
     }
-    const { x: heroX, y: heroY } = isAsta ? hero : fighter;
+    const { x: heroX, y: heroY } = acting === hero ? fighter : hero;
     const { x: astaX, y: astaY } = isAsta ? fighter : asta;
     const heroCenter = fighter.y - 32 * heroScale;
     const dummyCenter = dummy.y - 67 * dummyScale;
+    if (move === "black-meteorite" && !quiet) {
+      const crackLife = impactAge / 1340;
+      drawAstaEffect("meteoriteCracks", crackLife, dummy.x, dummy.y - 2, .76,
+        { facing: aim.facing, blend: "multiply", stretchY: .49, opacity: .84 * (1 - crackLife) });
+    }
     ellipse(ctx, "#1a1e20a8", heroX, heroY, 23.5 * heroScale, 3.5 * heroScale);
     ellipse(ctx, "#1a1e20a8", dummy.x, dummy.y, 44 * dummyScale, 7 * dummyScale);
     drawDummy(dummy.x, tilt, woundUp || move === "windup", age);
+    if (!isCloud) cloud.paint(cloudState);
+    if (isIchigoIdle) spriteStyle.drawIchigoAura(ctx, heroX, heroY, time, quiet);
     if (knockedOut.has("ichigo")) {
-      if (ichigoKo.naturalWidth) ctx.drawImage(ichigoKo, Math.round(heroX - 34 * heroScale),
+      if (ichigoKo.naturalWidth) ctx.drawImage(spriteStyle.sharpenCharacter(ichigoKo), Math.round(heroX - 34 * heroScale),
         Math.round(heroY - 19 * heroScale), 68 * heroScale, 27 * heroScale);
+    } else if (victory) {
+      const [, id, ax, ay] = ichigoVictoryFrames.findLast(([start]) => victoryAge >= start);
+      const image = ichigoVictoryImages.get(id);
+      if (image.naturalWidth) {
+        ctx.save();
+        ctx.translate(Math.round(heroX), Math.round(heroY));
+        ctx.scale(aim.facing * heroScale, heroScale);
+        ctx.drawImage(spriteStyle.sharpenCharacter(image), -ax, -ay);
+        ctx.restore();
+      }
     } else if (atlas.naturalWidth) {
       ctx.save();
-      const pose = isAsta ? poseAt(idleFrames, idleAge) : heroFrame;
+      const pose = acting === hero ? heroFrame : poseAt(idleFrames, idleAge);
       ctx.translate(Math.round(heroX * bitmapScale) / bitmapScale, Math.round(heroY * bitmapScale) / bitmapScale);
-      // Breathe around the foot anchor so changes above it never slide the stance.
-      ctx.transform(aim.facing, 0, sway * aim.facing, breath, 0, 0);
-      ctx.drawImage(atlas, pose % 6 * 128, Math.floor(pose / 6) * 80, 128, 80,
+      ctx.scale(aim.facing, isIchigoIdle ? idleBreath(idleAge, idleCycle) : 1);
+      ctx.drawImage(spriteStyle.sharpenCharacter(atlas), pose % 6 * 128, Math.floor(pose / 6) * 80, 128, 80,
         -58 * heroScale, -66 * heroScale, 128 * heroScale, 80 * heroScale);
       ctx.restore();
     }
+    if (isIchigoIdle) spriteStyle.drawIchigoAura(ctx, heroX, heroY, time, quiet, true);
     ellipse(ctx, "#1a1e20a8", astaX, astaShadowY ?? astaY, 23.5 * heroScale, 3.5 * heroScale);
+    if (isAstaIdle) spriteStyle.drawAstaParticles(ctx, astaX, astaY, time, quiet);
     if (move === "black-meteorite" && !quiet && impactAge < 0) {
       drawMeteoriteCharge(age, fighter, aim);
       drawBlackThrust(age, fighter, aim);
@@ -626,42 +761,52 @@ function createArena(canvas, audio) {
       const plant = age - meteoriteBeats.plant;
       const settle = move === "black-meteorite" && !quiet && plant >= 0 && plant < 165 ? 1 - plant / 165 : 0;
       if (astaClip === "meteorite" && astaFrame === 8) drawAstaThrust(astaX, astaY, aim.facing);
-      else drawAsta(astaClip, astaFrame, astaX, astaY, heroScale, { facing: aim.facing, breath: 1 - settle * .07 });
+      else drawAsta(astaClip, astaFrame, astaX, astaY, astaScale, { facing: aim.facing, body: true, breath: 1 - settle * .07 });
+    } else if (victory && !knockedOut.has("asta")) {
+      drawAstaVictory(victoryAge, aimBetween(asta, dummy).facing);
     } else drawAstaStand(astaX, astaY, astaIdleAge, aimBetween(asta, dummy).facing);
+    if (isCloud) cloud.paint({ ...cloudState, move, age, active: true, position: fighter });
+    if (move === "super-sonic" && !quiet) sonic.paintSuperEnergy(age);
+    sonic.paint(isSonic ? { ...sonicState, move, age, position: fighter } : sonicState);
+    if (move === "firaga") cloud.paintFire(age, quiet);
+    if (move === "limit-burst") cloud.paintLimitImpact(age, quiet);
 
-    if (move === "attack" && !isAsta) {
-      const x = dummy.x - 7 * aim.facing;
-      drawEffect("swordHit", impactAge, 285, x, dummyCenter, quiet ? .49 : .78, .88,
-        { angle: aim.angle, facing: aim.facing, stretchY: quiet ? 1 : 1.36 });
-      if (!quiet) drawEffect("getsugaHit", impactAge, 195, x, dummyCenter, .4, .72,
-        { angle: aim.angle, facing: aim.facing });
+    if (move === "attack" && acting === hero) {
+      drawEffect("swordHit", impactAge - 24, 205, dummy.x, dummyCenter,
+        quiet ? .45 : .66, .94 * (1 - fraction(impactAge, 100, 228)),
+        { angle: aim.angle - aim.facing * .46, facing: aim.facing, pivotX: 123, stretchY: 1.12 });
+      drawEffect("dummyHit", impactAge, 160, dummy.x, dummyCenter, .27,
+        .78 * (1 - fraction(impactAge, 0, 160)), { angle: aim.angle, facing: aim.facing });
     }
     if (move === "attack" && isAsta) {
-      const swing = (age - astaSwing) / 210;
-      if (!quiet) drawAstaEffect("slash", swing, fighter.x + (19 + swing * 30) * aim.facing,
-        fighter.y - 36, .44, { angle: aim.angle + aim.facing * (-.35 + .64 * swing), facing: aim.facing,
-          blend: "lighter", opacity: .89 * (1 - swing ** 2) });
-      const contact = impactAge / 225;
-      drawAstaEffect("swordContact", contact, dummy.x, dummyCenter, quiet ? .22 : .31,
-        { angle: aim.angle, facing: aim.facing, blend: "lighter", opacity: .85 * (1 - contact) });
+      drawAstaWaterAttack(impactAge, dummyCenter, aim, quiet);
+    }
+    if (move === "super-sonic") sonic.paintSuperImpact(age, quiet);
+    if (isSonic && ["attack", "spindash", "super-sonic"].includes(move)) {
+      const secondPunch = isSonicCombo && age >= hitAt;
+      const size = isSonicCombo ? (secondPunch ? .47 : .31) : move === "spindash" ? .55 : age < hitAt ? .44 : .88;
+      const hitY = dummy.y - (isSonicCombo ? (secondPunch ? 41 : 34) : move === "spindash" ? 43 : 49);
+      drawEffect("dummyHit", contactAge, 155, dummy.x, hitY, size,
+        .9 * (1 - fraction(contactAge, 50, 155)), { angle: aim.angle, facing: aim.facing });
     }
     if (move === "bull-thrush" && impactAge >= 0 && impactAge < 580) {
       const slam = impactAge / 580;
       drawAstaEffect("meteoriteShockwave", slam, dummy.x, dummy.y - 2, .38 + .32 * slam,
-        { blend: "lighter", stretchY: .60, opacity: .89 * (1 - slam) });
+        { facing: aim.facing, blend: "lighter", stretchY: .60, opacity: .89 * (1 - slam) });
       if (!quiet) drawAstaEffect("meteoriteDebris", slam, dummy.x, dummyCenter + 18, .64,
-        { opacity: .93 * (1 - slam) });
+        { facing: aim.facing, opacity: .93 * (1 - slam) });
     }
     if (move === "black-meteorite") {
-      if (impactAge >= 0) drawMeteoriteImpact(impactAge, dummy.y - 24, dummyCenter, quiet);
+      if (impactAge >= 0) drawMeteoriteImpact(impactAge, dummy.y - 24, dummyCenter, quiet, aim);
       const revert = (age - meteoriteBeats.revert) / 360;
       if (!quiet) drawAstaEffect("blackRevertEffect", revert, astaX, astaY, 1.48,
-        { opacity: .88 * (1 - revert) });
+        { facing: aim.facing, opacity: .88 * (1 - revert) });
     }
     if (move === "getsuga") {
       const release = getsugaRelease;
       if (!quiet) {
-        drawEffect("charge", age - getsugaCharge, release - getsugaCharge, heroX + 23 * aim.facing, heroCenter - 6, .96, .85);
+        drawEffect("charge", age - getsugaCharge, release - getsugaCharge, heroX + 23 * aim.facing, heroCenter - 6, .96, .85,
+          { facing: aim.facing });
         // This sheet's leading ground contact is near pixel (164, 170) within its cell.
         // Move that contact from just in front of the caster's feet to the target's feet.
         const start = Math.min(.45, 28 / (aim.length || 1));
@@ -696,13 +841,18 @@ function createArena(canvas, audio) {
   return {
     async play(name, actor, onImpact) {
       const token = ++playback;
-      if (name === "ultimate") await ultimate.ready;
+      if (name === "ultimate" || name === "limit-burst" || name === "super-sonic") await ultimate.ready;
+      if (actor === "cloud") await cloud.ready;
+      if (actor === "sonic") await sonic.ready;
       if (token !== playback) return;
-      const motion = motions[name];
-      const duration = reducedMotion.matches ? Math.round(motion.duration * .32) : motion.duration;
+      const motion = (actor === "sonic" ? sonicTiming[name] : undefined) ?? motions[name];
+      const shorten = reducedMotion.matches && name !== "super-sonic" && (actor !== "cloud" || name === "attack");
+      const duration = shorten ? Math.round(motion.duration * .32) : motion.duration;
       const delay = (time) => Math.round(duration * time / motion.duration);
-      animation = { name, actor, duration, start: performance.now() };
-      const cues = name === "attack" && actor === "asta" ? astaAttackSounds : soundCues[name] ?? [];
+      animation = { name, actor, motion, duration, start: performance.now() };
+      const cues = actor === "cloud" && name in cloudSounds ? cloudSounds[name]
+        : actor === "sonic" && name in sonicSounds ? sonicSounds[name]
+        : name === "attack" && actor === "asta" ? astaAttackSounds : soundCues[name] ?? [];
       for (const [time, clip] of cues) {
         if (time === 0) audio.play(clip);
         else timers.push(setTimeout(() => audio.play(clip), delay(time)));
@@ -715,7 +865,11 @@ function createArena(canvas, audio) {
     },
     cancel,
     setKnockedOut(id, value) { if (value) knockedOut.add(id); else knockedOut.delete(id); },
-    setOutcome(value) { outcome = value; },
+    setActiveFighter(id) { activeFighter = id; },
+    setOutcome(value) {
+      outcome = value;
+      if (value === "victory") victoryStart = performance.now();
+    },
     setWoundUp(value) { woundUp = value; },
   };
 }

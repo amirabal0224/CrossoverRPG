@@ -8,8 +8,13 @@
   <link rel="stylesheet" href="styles/battle.css">
   <script src="assets/art/Ichigo%20TYBW/ichigo-ultimate-art.js" defer></script>
   <script src="assets/art/Asta/asta-battle-art.js" defer></script>
+  <script src="assets/art/Cloud%20Strife/animations/catalog.js" defer></script>
+  <script src="assets/art/Sonic/sonic-battle-art.js" defer></script>
   <script src="scripts/ultimate.js" defer></script>
   <script src="scripts/battle-audio.js" defer></script>
+  <script src="scripts/sprite-style.js" defer></script>
+  <script src="scripts/cloud.js" defer></script>
+  <script src="scripts/sonic.js" defer></script>
   <script src="scripts/arena.js" defer></script>
   <script src="scripts/battle.js" defer></script>
 </head>
@@ -21,36 +26,49 @@
       <div class="turn-display">
         <p class="turn" id="turn" tabindex="-1" aria-live="polite">Ichigo’s turn</p>
         <ol class="turn-order" aria-label="Turn order">
-          <li data-fighter="ichigo" aria-current="step">Ichigo</li>
-          <li data-fighter="asta">Asta</li>
-          <li data-fighter="dummy">Dummy</li>
+          <li data-fighter="ichigo" aria-current="step" title="Ichigo"><img src="assets/art/Ichigo%20TYBW/turn-portrait.png" alt=""><span>Ichigo</span></li>
+          <li data-fighter="asta" title="Asta"><img src="assets/art/Asta/turn-portrait.png" alt=""><span>Asta</span></li>
+          <li data-fighter="cloud" title="Cloud"><img src="assets/art/Cloud%20Strife/turn-portrait.png" alt=""><span>Cloud</span></li>
+          <li data-fighter="sonic" title="Sonic"><img src="assets/art/Sonic/turn-portrait.png" alt=""><span>Sonic</span></li>
+          <li data-fighter="dummy" title="Training Dummy"><canvas id="dummy-turn-portrait" width="36" height="36" aria-hidden="true"></canvas><span>Dummy</span></li>
         </ol>
       </div>
       <div class="battle-controls">
         <button id="test-ko" type="button" aria-label="Knock out party for testing">KO party</button>
+        <button id="test-victory" type="button" aria-label="Defeat the dummy for testing">Defeat dummy</button>
         <button id="mute" type="button" aria-label="Mute battle sound" aria-pressed="false">Mute</button>
         <button id="restart" type="button">Restart battle</button>
       </div>
     </header>
 
     <div class="fighters">
+      <section class="fighter enemy" aria-labelledby="dummy-name">
+        <h2 id="dummy-name">Training Dummy</h2>
+        <div class="stat"><label for="dummy-hp">HP</label><meter id="dummy-hp" value="1" min="0" max="1" aria-valuetext="Unlimited"></meter><span id="dummy-health" aria-hidden="true">∞</span></div>
+        <p class="intent" id="intent">Next action: Wind up</p>
+      </section>
       <div class="party">
         <section class="fighter" id="ichigo-card" aria-labelledby="ichigo-name">
-          <h2 id="ichigo-name">Ichigo <small>TYBW</small></h2>
+          <h2 id="ichigo-name">Ichigo</h2>
           <div class="stat"><label for="ichigo-hp">HP</label><meter id="ichigo-hp" value="96" min="0" max="96"></meter><span id="ichigo-health">96 / 96</span></div>
           <div class="stat energy"><label for="energy">Energy</label><meter id="energy" value="0" min="0" max="3"></meter><span id="energy-value">0 / 3</span></div>
         </section>
         <section class="fighter" id="asta-card" aria-labelledby="asta-name">
-          <h2 id="asta-name">Asta <small>Base</small></h2>
+          <h2 id="asta-name">Asta</h2>
           <div class="stat"><label for="asta-hp">HP</label><meter id="asta-hp" value="108" min="0" max="108"></meter><span id="asta-health">108 / 108</span></div>
           <div class="stat energy"><label for="asta-energy">Energy</label><meter id="asta-energy" value="0" min="0" max="3"></meter><span id="asta-energy-value">0 / 3</span></div>
         </section>
+        <section class="fighter" id="cloud-card" aria-labelledby="cloud-name">
+          <h2 id="cloud-name">Cloud</h2>
+          <div class="stat"><label for="cloud-hp">HP</label><meter id="cloud-hp" value="104" min="0" max="104"></meter><span id="cloud-health">104 / 104</span></div>
+          <div class="stat energy"><label for="cloud-energy">Energy</label><meter id="cloud-energy" value="0" min="0" max="3"></meter><span id="cloud-energy-value">0 / 3</span></div>
+        </section>
+        <section class="fighter" id="sonic-card" aria-labelledby="sonic-name">
+          <h2 id="sonic-name">Sonic</h2>
+          <div class="stat"><label for="sonic-hp">HP</label><meter id="sonic-hp" value="92" min="0" max="92"></meter><span id="sonic-health">92 / 92</span></div>
+          <div class="stat energy"><label for="sonic-energy">Energy</label><meter id="sonic-energy" value="0" min="0" max="3"></meter><span id="sonic-energy-value">0 / 3</span></div>
+        </section>
       </div>
-      <section class="fighter enemy" aria-labelledby="dummy-name">
-        <h2 id="dummy-name">Training Dummy</h2>
-        <div class="stat"><label for="dummy-hp">HP</label><meter id="dummy-hp" value="208" min="0" max="208"></meter><span id="dummy-health">208 / 208</span></div>
-        <p class="intent" id="intent">Next action: Wind up</p>
-      </section>
     </div>
 
     <div class="ultimate-title" id="ultimate-title" hidden aria-hidden="true">
@@ -60,7 +78,11 @@
 
     <div class="battle-footer">
       <p class="battle-message" id="message" role="status" aria-atomic="true">Choose an action.</p>
-      <div class="command-region">
+      <div class="command-region" id="command-region">
+        <div class="command-heading" id="command-heading" data-fighter="ichigo" aria-hidden="true">
+          <strong id="command-actor">Ichigo</strong>
+          <img id="command-portrait" src="assets/art/Ichigo%20TYBW/turn-portrait.png" alt="">
+        </div>
         <div class="commands" id="commands" role="group" aria-label="Battle commands">
           <button type="button" data-action="attack"><span>Attack</span></button>
           <button type="button" data-action="skills" aria-controls="skills" aria-expanded="false"><span>Skills</span></button>
@@ -78,6 +100,18 @@
           </button>
           <button type="button" data-action="black-meteorite" data-owner="asta" aria-disabled="true" hidden>
             <span>Black Meteorite</span><small>Ultimate · 3 Energy</small>
+          </button>
+          <button type="button" data-action="firaga" data-owner="cloud" aria-disabled="true" hidden>
+            <span>Firaga</span><small>Skill · 2 Energy</small>
+          </button>
+          <button type="button" data-action="limit-burst" data-owner="cloud" aria-disabled="true" hidden>
+            <span>Limit Burst</span><small>Ultimate · 3 Energy</small>
+          </button>
+          <button type="button" data-action="spindash" data-owner="sonic" aria-disabled="true" hidden>
+            <span>Sudden Spindash</span><small>Skill · 2 Energy</small>
+          </button>
+          <button type="button" data-action="super-sonic" data-owner="sonic" aria-disabled="true" hidden>
+            <span>Super Sonic</span><small>Ultimate · 3 Energy</small>
           </button>
           <button type="button" data-action="back"><span>Back</span></button>
         </div>

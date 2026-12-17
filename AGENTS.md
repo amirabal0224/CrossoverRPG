@@ -1,6 +1,7 @@
 # CrossoverRPG project instructions
 
 - Use the applicable Agent Skills workflows throughout the project.
+- Inspect existing working-tree changes before editing. Limit rollbacks to the changes made for the current task.
 - Keep local agent notes, prompts, handoffs, and other agent materials in `Scope/`, which Git ignores.
 - Use GitHub for development tracking. Keep detailed plans in the local `plans/` directory, which Git ignores.
 - Leave all Git commits to the repository owner. Keep changes in the working tree for review.
